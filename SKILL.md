@@ -10,9 +10,40 @@ Translate YouTube videos to Chinese using `youtube-transcript-api` + sub-agent w
 ## Workflow
 
 1. Extract video ID from URL
-2. Fetch subtitles via `youtube-transcript-api`
-3. Spawn sub-agent to translate (use cheaper model like `glm`)
-4. Output formatted markdown
+2. **Fetch video metadata via yt-dlp** (title, upload_date, channel)
+3. Fetch subtitles via `youtube-transcript-api`
+4. Spawn sub-agent to translate (use `gemini` model), include metadata in prompt
+5. Output formatted markdown
+6. **Auto-push to GitHub**: After translation completes, push to `youtube-translations` repo and notify user
+
+## Get Video Metadata
+
+```python
+import subprocess
+import json
+
+video_id = "VIDEO_ID_HERE"
+result = subprocess.run(['yt-dlp', '--dump-json', '--no-download', f'https://www.youtube.com/watch?v={video_id}'], capture_output=True, text=True)
+data = json.loads(result.stdout)
+title = data.get('title')
+upload_date = data.get('upload_date')  # Format: YYYYMMDD
+channel = data.get('channel')
+```
+
+## GitHub Repository
+
+- **Repo**: `ychenjk-sudo/youtube-translations`
+- **URL**: https://github.com/ychenjk-sudo/youtube-translations
+- **Local clone**: `/tmp/youtube-translations`
+- **File naming**: `YYYY-MM-DD-<short-title>.md`
+
+After sub-agent completes translation:
+```bash
+cd /tmp/youtube-translations
+git pull
+cp /tmp/yt_translation.md "YYYY-MM-DD-<title>.md"
+git add . && git commit -m "Add: <视频标题> 翻译" && git push
+```
 
 ## Quick Start
 
@@ -39,11 +70,13 @@ Use `sessions_spawn` with this task template:
 ```
 读取 /tmp/yt_transcript.txt，按以下格式输出翻译：
 
-# YouTube 视频翻译：[标题]
+# YouTube 视频翻译：{title}
 
 ## 视频元信息
 - **视频ID**: {video_id}
 - **视频链接**: https://www.youtube.com/watch?v={video_id}
+- **发布时间**: {upload_date} (格式: YYYY-MM-DD)
+- **频道**: {channel}
 - **主题**: [根据内容填写]
 
 ---
@@ -73,6 +106,6 @@ See [references/output-template.md](references/output-template.md) for the full 
 
 ## Tips
 
-- Use `glm` or other cheaper models for translation sub-agent
+- Use `gemini` model for translation sub-agent (better quality)
 - Set `runTimeoutSeconds: 600` for long videos
 - Video ID extraction: `youtube.com/watch?v=VIDEO_ID` or `youtu.be/VIDEO_ID`
